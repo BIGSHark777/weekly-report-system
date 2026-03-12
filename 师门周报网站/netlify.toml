@@ -1,0 +1,25 @@
+# Netlify 核心构建配置
+[build]
+  # 指定前端静态文件目录（对应你的 public 文件夹）
+  publish = "public"
+  # 指定 Netlify Functions 函数目录（对应你的 netlify/functions 文件夹）
+  functions = "netlify/functions"
+
+# 本地开发环境配置（本地测试时用，不影响线上部署）
+[dev]
+  publish = "public"
+  functions = "netlify/functions"
+  port = 8888  # 本地运行端口，可自定义
+
+# 跨域配置（解决前端请求函数时的跨域问题，必须加）
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Access-Control-Allow-Methods = "GET, POST, OPTIONS"
+    Access-Control-Allow-Headers = "Content-Type"
+
+# Functions 运行时配置（适配 Netlify KV，必须加）
+[functions]
+  node_bundler = "esbuild"  # 函数打包工具
+  runtime = "deno:1.41"     # 运行时版本（兼容 Netlify KV）

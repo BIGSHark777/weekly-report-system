@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>师门周报管理系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            overflow: auto;
+        }
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        /* 头部样式 */
+        header {
+            background-color: #2c3e50;
+            color: white;
+            padding: 15px 0;
+            text-align: center;
+            border-radius: 8px 8px 0 0;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .btn-back {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s ease;
+            z-index: 10;
+        }
+        .btn-back:hover {
+            background: #2980b9;
+        }
+        h1 {
+            font-size: 24px;
+            font-weight: 600;
+        }
+        /* 学生列表页样式 */
+        .student-list {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .student-list h2 {
+            font-size: 20px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            border-left: 4px solid #3498db;
+            padding-left: 10px;
+        }
+        .student-card {
+            display: inline-block;
+            width: calc(33.333% - 20px);
+            margin: 10px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid #e0e0e0;
+            vertical-align: top;
+        }
+        .student-card:hover {
+            background: #3498db;
+            color: white;
+            transform: translateY(-5px);
+        }
+        .student-card h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+        /* 周报页面样式 */
+        .weekly-report {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: none;
+        }
+        .report-header {
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .report-header h2 {
+            font-size: 22px;
+            color: #2c3e50;
+        }
+        .report-header .student-name {
+            color: #3498db;
+            font-weight: 600;
+        }
+        /* 年份/月份选择器 */
+        .date-selector {
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .date-selector select {
+            padding: 8px 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 16px;
+            min-width: 120px;
+        }
+        /* 日历网格样式 */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+            position: relative;
+        }
+        .calendar-header {
+            background: #3498db;
+            color: white;
+            padding: 10px;
+            text-align: center;
+            font-weight: 600;
+            border-radius: 4px;
+        }
+        .date-cell {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 15px 10px;
+            min-height: 80px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+        .date-cell.edited {
+            border-color: #e74c3c;
+            background: #fff5f5;
+        }
+        .date-cell.edited::after {
+            content: "周报日";
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 10px;
+            color: #e74c3c;
+            font-weight: 600;
+        }
+        .date-cell.has-files::before {
+            content: "📎";
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 12px;
+        }
+        .date-cell.weekend {
+            background: #fef7fb;
+        }
+        .date-cell:hover {
+            border-color: #3498db;
+            background: #e8f4fd;
+            transform: scale(1.02);
+        }
+        .date-cell .date-text {
+            font-weight: 600;
+            font-size: 18px;
+            color: #2c3e50;
+        }
+        /* 弹窗样式 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            overflow: auto;
+        }
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 600px;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            position: relative;
+            z-index: 99999;
+        }
+        .modal-header {
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .modal-header h3 {
+            font-size: 20px;
+            color: #2c3e50;
+        }
+        .modal-body .form-item {
+            margin-bottom: 20px;
+        }
+        .modal-body label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        .modal-body textarea {
+            width: 100%;
+            height: 100px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            resize: vertical;
+            font-size: 14px;
+        }
+        .modal-body input[type="number"] {
+            width: 100px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        /* 打卡天数输入框样式 */
+        .attendance-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .attendance-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 150px;
+        }
+        .attendance-item input {
+            flex-shrink: 0;
+        }
+        /* 完成度相关样式【核心调整】 */
+        .completion-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        /* 工作完成度标注样式 - 和表单label风格统一，单独一行 */
+        .completion-label {
+            display: block;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 6px;
+        }
+        /* 工作进展+完成度 垂直布局 */
+        .progress-completion-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .progress-completion-wrap textarea {
+            width: 100%;
+            min-width: unset;
+        }
+        /* 弹窗内上传按钮样式 */
+        .modal-upload-container {
+            margin: 15px 0;
+        }
+        .btn-upload-modal {
+            background: #1abc9c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            font-size: 14px;
+        }
+        .btn-upload-modal:hover {
+            background: #16a085;
+        }
+        #modalFileInput {
+            display: none;
+        }
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .btn-save-modal {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        .btn-save-modal:hover {
+            background: #219653;
+        }
+        .btn-close-modal {
+            background: #95a5a6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        .btn-close-modal:hover {
+            background: #7f8c8d;
+        }
+        .btn-undo-modal {
+            background: #f39c12;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        .btn-undo-modal:hover {
+            background: #d35400;
+        }
+        /* 按钮容器样式 */
+        .button-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .btn-save-all, .btn-reset-all, .btn-export-all, .btn-view-chart {
+            border: none;
+            padding: 12px 30px;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 180px;
+            text-align: center;
+        }
+        .btn-save-all {
+            background: #27ae60;
+            color: white;
+        }
+        .btn-save-all:hover {
+            background: #219653;
+        }
+        .btn-reset-all {
+            background: #e74c3c;
+            color: white;
+        }
+        .btn-reset-all:hover {
+            background: #c0392b;
+        }
+        .btn-export-all {
+            background: #9b59b6;
+            color: white;
+        }
+        .btn-export-all:hover {
+            background: #8e44ad;
+        }
+        .btn-view-chart {
+            background: #3498db;
+            color: white;
+        }
+        .btn-view-chart:hover {
+            background: #2980b9;
+        }
+        /* 文件列表样式 */
+        .file-list {
+            margin: 15px 0;
+            padding: 10px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px dashed #eee;
+        }
+        .file-item:last-child {
+            border-bottom: none;
+        }
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .file-icon {
+            font-size: 18px;
+        }
+        .file-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 300px;
+        }
+        .file-size {
+            font-size: 12px;
+            color: #999;
+        }
+        .file-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .file-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: color 0.2s;
+        }
+        .file-download {
+            color: #3498db;
+        }
+        .file-download:hover {
+            color: #2980b9;
+        }
+        .file-delete {
+            color: #e74c3c;
+        }
+        .file-delete:hover {
+            color: #c0392b;
+        }
+        /* 可视化图表模块样式 */
+        .chart-module {
+            margin: 30px 0;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fafafa;
+            display: none;
+        }
+        .chart-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .chart-tab {
+            padding: 8px 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .chart-tab.active {
+            background: #3498db;
+            color: white;
+            border-color: #3498db;
+        }
+        .chart-container {
+            width: 100%;
+            height: 400px;
+        }
+        /* 响应式适配 */
+        @media (max-width: 992px) {
+            .student-card {
+                width: calc(50% - 20px);
+                margin: 10px;
+            }
+        }
+        @media (max-width: 768px) {
+            .student-card {
+                width: 100%;
+                margin: 10px 0;
+            }
+            .calendar-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+            .chart-container {
+                height: 300px;
+            }
+            .file-name {
+                max-width: 200px;
+            }
+        }
+        @media (max-width: 480px) {
+            .calendar-grid {
+                grid-template-columns: repeat(1, 1fr);
+            }
+            .btn-back {
+                position: static;
+                display: block;
+                width: 100%;
+                margin-bottom: 10px;
+                transform: none;
+            }
+            header {
+                padding: 10px;
+            }
+            .button-container {
+                flex-direction: column;
+                gap: 8px;
+            }
+            .btn-save-all, .btn-reset-all, .btn-export-all, .btn-view-chart {
+                width: 100%;
+                min-width: unset;
+            }
+            .chart-container {
+                height: 250px;
+            }
+            .file-name {
+                max-width: 150px;
+            }
+            .modal-content {
+                padding: 20px;
+            }
+            .file-name {
+                max-width: 120px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <button class="btn-back" id="backBtn" onclick="backToHome()" style="display: none;">返回学生列表</button>
+            <h1>师门周报管理系统</h1>
+        </header>
+        <!-- 学生列表页面 -->
+        <div class="student-list" id="studentListPage">
+            <h2>师门学生列表</h2>
+            <div class="student-card" onclick="openWeeklyReport('梁连健')">
+                <h3>梁连健</h3>
+            </div>
+            <div class="student-card" onclick="openWeeklyReport('曾曦昊')">
+                <h3>曾曦昊</h3>
+            </div>
+            <div class="student-card" onclick="openWeeklyReport('陈景莲')">
+                <h3>陈景莲</h3>
+            </div>
+            <div class="student-card" onclick="openWeeklyReport('刘晓怡')">
+                <h3>刘晓怡</h3>
+            </div>
+            <div class="student-card" onclick="openWeeklyReport('王远')">
+                <h3>王远</h3>
+            </div>
+            <div class="student-card" onclick="openWeeklyReport('刘薇')">
+                <h3>刘薇</h3>
+            </div>
+        </div>
+        <!-- 个人周报页面 -->
+        <div class="weekly-report" id="weeklyReportPage">
+            <div class="report-header">
+                <h2>个人周报 - <span class="student-name" id="currentStudent"></span></h2>
+            </div>
+            <!-- 年份/月份选择器 -->
+            <div class="date-selector">
+                <label for="yearSelect">选择年份：</label>
+                <select id="yearSelect">
+                    <!-- 2026-2035年选项，JS自动生成 -->
+                </select>
+                <label for="monthSelect">选择月份：</label>
+                <select id="monthSelect">
+                    <option value="1">1月</option>
+                    <option value="2">2月</option>
+                    <option value="3">3月</option>
+                    <option value="4">4月</option>
+                    <option value="5">5月</option>
+                    <option value="6">6月</option>
+                    <option value="7">7月</option>
+                    <option value="8">8月</option>
+                    <option value="9">9月</option>
+                    <option value="10">10月</option>
+                    <option value="11">11月</option>
+                    <option value="12">12月</option>
+                </select>
+            </div>
+            <!-- 日历网格 -->
+            <div class="calendar-grid" id="calendarGrid">
+                <div class="calendar-header">周日</div>
+                <div class="calendar-header">周一</div>
+                <div class="calendar-header">周二</div>
+                <div class="calendar-header">周三</div>
+                <div class="calendar-header">周四</div>
+                <div class="calendar-header">周五</div>
+                <div class="calendar-header">周六</div>
+            </div>
+            <!-- 操作按钮容器 -->
+            <div class="button-container">
+                <button class="btn-save-all" onclick="saveAllReport()">保存所有编辑数据</button>
+                <button class="btn-reset-all" onclick="resetAllReport()">重置所有编辑数据</button>
+                <button class="btn-export-all" onclick="exportReportData()">导出数据（Excel）</button>
+                <button class="btn-view-chart" onclick="toggleChartModule()">查看可视化分析</button>
+            </div>
+            <!-- 可视化分析模块 -->
+            <div class="chart-module" id="chartModule">
+                <h3 style="margin-bottom: 15px; color: #2c3e50;">打卡天数可视化分析</h3>
+                <div class="chart-tabs">
+                    <div class="chart-tab active" onclick="switchChartType('month')">按月</div>
+                    <div class="chart-tab" onclick="switchChartType('year')">按年</div>
+                </div>
+                <div class="chart-container" id="scoreChart"></div>
+            </div>
+        </div>
+    </div>
+    <!-- 编辑弹窗【核心调整：工作完成度标注位置】 -->
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">编辑日期</h3>
+                <span id="modalDate" style="color:#3498db; font-weight:600;"></span>
+            </div>
+            <div class="modal-body">
+                <!-- 文件列表区域 -->
+                <div class="form-item">
+                    <label>已上传文件：</label>
+                    <div class="file-list" id="fileList">
+                        <div class="file-item" style="justify-content: center; color: #999;">
+                            暂无上传文件
+                        </div>
+                    </div>
+                    <div class="modal-upload-container">
+                        <button class="btn-upload-modal" onclick="document.getElementById('modalFileInput').click()">
+                            📤 上传文件
+                        </button>
+                        <input type="file" id="modalFileInput" accept=".doc,.docx,.xls,.xlsx" multiple>
+                    </div>
+                </div>
+                
+                <!-- 打卡天数填写框 -->
+                <div class="form-item">
+                    <label>打卡天数：</label>
+                    <div class="attendance-container">
+                        <div class="attendance-item">
+                            <input type="number" id="attendanceDays" min="0" placeholder="0">
+                            <span>天（实到）</span>
+                        </div>
+                        <div class="attendance-item">
+                            <input type="number" id="leaveDays" min="0" placeholder="0">
+                            <span>天（请假）</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- 本周工作进展 + 完成度 组合模块【标注在文本框下、输入框上】 -->
+                <div class="form-item">
+                    <label>本周工作进展：</label>
+                    <div class="progress-completion-wrap">
+                        <textarea id="dayContent" placeholder="请填写本周工作内容、完成事项、遇到的问题..."></textarea>
+                        <!-- 工作完成度标注：单独一行，在输入框正上方 -->
+                        <span class="completion-label">工作完成度：</span>
+                        <div class="completion-item">
+                            <input type="number" id="completionRate" min="0" max="100" step="1" placeholder="0">
+                            <span>%</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 自评评语 -->
+                <div class="form-item">
+                    <label for="selfComment">本周自评评语：</label>
+                    <textarea id="selfComment" placeholder="请总结本周工作收获、不足、下周计划..."></textarea>
+                </div>
+                <!-- 导师评语 -->
+                <div class="form-item">
+                    <label for="teacherComment">导师评语：</label>
+                    <textarea id="teacherComment" placeholder="请填写对学生本周工作的评价、建议..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-undo-modal" onclick="undoCurrentEdit()">撤销当前编辑</button>
+                <button class="btn-close-modal" onclick="closeModal()">取消</button>
+                <button class="btn-save-modal" onclick="saveModalData()">保存</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        // 全局变量
+        let currentStudentName = '';
+        let currentDate = null;
+        let reportData = {};
+        let tempData = {};
+        let chartInstance = null;
+
+        // ========== 新增：Netlify 服务端存储核心函数 ==========
+        // 从Netlify KV读取所有周报数据
+        async function loadDataFromServer() {
+            try {
+                const response = await fetch('/.netlify/functions/get-data');
+                const result = await response.json();
+                if (result.success) {
+                    reportData = result.data || {};
+                } else {
+                    alert('从服务器加载数据失败：' + result.msg);
+                    reportData = {};
+                }
+            } catch (err) {
+                console.error('服务器请求失败：', err);
+                alert('网络异常，暂时无法连接服务器！');
+                reportData = {};
+            }
+        }
+
+        // 保存所有数据到Netlify KV
+        async function saveDataToServer() {
+            try {
+                const response = await fetch('/.netlify/functions/save-data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(reportData)
+                });
+                const result = await response.json();
+                return result;
+            } catch (err) {
+                console.error('服务器保存失败：', err);
+                return { success: false, msg: '网络异常，保存失败！' };
+            }
+        }
+        // ========== Netlify 函数结束 ==========
+        
+        // 初始化年份选择器（2026-2035）
+        function initYearSelector() {
+            const yearSelect = document.getElementById('yearSelect');
+            const currentYear = new Date().getFullYear();
+            for (let i = 2026; i <= 2035; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i + '年';
+                if (i === currentYear && currentYear >= 2026 && currentYear <= 2035) {
+                    option.selected = true;
+                }
+                yearSelect.appendChild(option);
+            }
+            const monthSelect = document.getElementById('monthSelect');
+            monthSelect.value = new Date().getMonth() + 1;
+            yearSelect.addEventListener('change', renderCalendar);
+            monthSelect.addEventListener('change', renderCalendar);
+        }
+        
+        // 渲染日历
+        function renderCalendar() {
+            const year = parseInt(document.getElementById('yearSelect').value);
+            const month = parseInt(document.getElementById('monthSelect').value);
+            const calendarGrid = document.getElementById('calendarGrid');
+            while (calendarGrid.children.length > 7) {
+                calendarGrid.removeChild(calendarGrid.lastChild);
+            }
+            const firstDay = new Date(year, month - 1, 1).getDay();
+            const daysInMonth = new Date(year, month, 0).getDate();
+            for (let i = 0; i < firstDay; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'date-cell';
+                emptyCell.style.visibility = 'hidden';
+                calendarGrid.appendChild(emptyCell);
+            }
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateCell = document.createElement('div');
+                dateCell.className = 'date-cell';
+                const dayOfWeek = new Date(year, month - 1, day).getDay();
+                if (dayOfWeek === 0 || dayOfWeek === 6) dateCell.classList.add('weekend');
+                const dateText = document.createElement('div');
+                dateText.className = 'date-text';
+                dateText.textContent = day;
+                dateCell.appendChild(dateText);
+                const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                if (reportData[currentStudentName] && reportData[currentStudentName][year] && reportData[currentStudentName][year][month] && reportData[currentStudentName][year][month][day]) {
+                    dateCell.classList.add('edited');
+                    const files = reportData[currentStudentName][year][month][day].files || [];
+                    if (files.length > 0) dateCell.classList.add('has-files');
+                }
+                dateCell.addEventListener('click', () => openModal(year, month, day));
+                calendarGrid.appendChild(dateCell);
+            }
+        }
+        
+        // 打开编辑弹窗
+        function openModal(year, month, day) {
+            currentDate = { year, month, day };
+            const modal = document.getElementById('editModal');
+            document.getElementById('modalDate').textContent = `${year}年${month}月${day}日`;
+            const dayData = reportData[currentStudentName]?.[year]?.[month]?.[day] || {};
+            tempData = JSON.parse(JSON.stringify(dayData));
+            document.getElementById('attendanceDays').value = dayData.attendanceDays || '';
+            document.getElementById('leaveDays').value = dayData.leaveDays || '';
+            document.getElementById('completionRate').value = dayData.completionRate || '';
+            document.getElementById('dayContent').value = dayData.dayContent || '';
+            document.getElementById('selfComment').value = dayData.selfComment || '';
+            document.getElementById('teacherComment').value = dayData.teacherComment || '';
+            renderFileList(dayData.files || []);
+            modal.style.display = 'flex';
+        }
+        
+        // 渲染文件列表
+        function renderFileList(files) {
+            const fileListContainer = document.getElementById('fileList');
+            fileListContainer.innerHTML = '';
+            if (files.length === 0) {
+                fileListContainer.innerHTML = `<div class="file-item" style="justify-content: center; color: #999;">暂无上传文件</div>`;
+                return;
+            }
+            files.forEach((file, index) => {
+                let fileIcon = '📄';
+                if (file.name.endsWith('.doc') || file.name.endsWith('.docx')) fileIcon = '📝';
+                else if (file.name.endsWith('.xls') || file.name.endsWith('.xlsx')) fileIcon = '📊';
+                const fileSize = formatFileSize(file.size);
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.innerHTML = `
+                    <div class="file-info">
+                        <span class="file-icon">${fileIcon}</span>
+                        <div>
+                            <div class="file-name" title="${file.name}">${file.name}</div>
+                            <div class="file-size">${fileSize}</div>
+                        </div>
+                    </div>
+                    <div class="file-actions">
+                        <button class="file-btn file-download" onclick="downloadFile(${index})">下载</button>
+                        <button class="file-btn file-delete" onclick="deleteFile(${index})">删除</button>
+                    </div>
+                `;
+                fileListContainer.appendChild(fileItem);
+            });
+        }
+        
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            else if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            else return (bytes / 1048576).toFixed(1) + ' MB';
+        }
+        
+        // 下载文件
+        function downloadFile(index) {
+            const { year, month, day } = currentDate;
+            const dayData = reportData[currentStudentName]?.[year]?.[month]?.[day] || {};
+            const files = dayData.files || [];
+            const file = files[index];
+            if (!file) return;
+            const byteCharacters = atob(file.content);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) byteNumbers[i] = byteCharacters.charCodeAt(i);
+            const byteArray = new Uint8Array(byteNumbers);
+            const blob = new Blob([byteArray], { type: file.type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = file.name;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 0);
+        }
+        
+        // 删除文件
+        function deleteFile(index) {
+            if (!confirm('确定要删除这个文件吗？')) return;
+            const { year, month, day } = currentDate;
+            if (!reportData[currentStudentName]) reportData[currentStudentName] = {};
+            if (!reportData[currentStudentName][year]) reportData[currentStudentName][year] = {};
+            if (!reportData[currentStudentName][year][month]) reportData[currentStudentName][year][month] = {};
+            if (!reportData[currentStudentName][year][month][day]) reportData[currentStudentName][year][month][day] = {};
+            const dayData = reportData[currentStudentName][year][month][day];
+            if (!dayData.files) dayData.files = [];
+            dayData.files.splice(index, 1);
+            renderFileList(dayData.files);
+            renderCalendar();
+        }
+        
+        // 关闭弹窗
+        function closeModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+        
+        // 保存弹窗数据
+        function saveModalData() {
+            const { year, month, day } = currentDate;
+            if (!reportData[currentStudentName]) reportData[currentStudentName] = {};
+            if (!reportData[currentStudentName][year]) reportData[currentStudentName][year] = {};
+            if (!reportData[currentStudentName][year][month]) reportData[currentStudentName][year][month] = {};
+            const dayData = {
+                attendanceDays: document.getElementById('attendanceDays').value,
+                leaveDays: document.getElementById('leaveDays').value,
+                completionRate: document.getElementById('completionRate').value,
+                dayContent: document.getElementById('dayContent').value,
+                selfComment: document.getElementById('selfComment').value,
+                teacherComment: document.getElementById('teacherComment').value,
+                files: reportData[currentStudentName][year][month][day]?.files || []
+            };
+            reportData[currentStudentName][year][month][day] = dayData;
+            closeModal();
+            renderCalendar();
+            alert('本地编辑完成，记得点击【保存所有编辑数据】同步到服务器！');
+        }
+        
+        // 撤销当前编辑
+        function undoCurrentEdit() {
+            if (Object.keys(tempData).length === 0) {
+                alert('没有可撤销的编辑内容！');
+                return;
+            }
+            document.getElementById('attendanceDays').value = tempData.attendanceDays || '';
+            document.getElementById('leaveDays').value = tempData.leaveDays || '';
+            document.getElementById('completionRate').value = tempData.completionRate || '';
+            document.getElementById('dayContent').value = tempData.dayContent || '';
+            document.getElementById('selfComment').value = tempData.selfComment || '';
+            document.getElementById('teacherComment').value = tempData.teacherComment || '';
+            renderFileList(tempData.files || []);
+            alert('已撤销当前编辑，恢复到初始状态！');
+        }
+        
+        // 打开个人周报页面
+        async function openWeeklyReport(studentName) {
+            currentStudentName = studentName;
+            document.getElementById('currentStudent').textContent = studentName;
+            document.getElementById('studentListPage').style.display = 'none';
+            document.getElementById('weeklyReportPage').style.display = 'block';
+            document.getElementById('backBtn').style.display = 'block';
+            await loadDataFromServer(); // 替换原localStorage加载，改为从服务器加载
+            renderCalendar();
+        }
+        
+        // 返回学生列表
+        function backToHome() {
+            document.getElementById('weeklyReportPage').style.display = 'none';
+            document.getElementById('studentListPage').style.display = 'block';
+            document.getElementById('backBtn').style.display = 'none';
+            currentStudentName = '';
+        }
+        
+        // 保存所有编辑数据（替换为服务端保存）
+        async function saveAllReport() {
+            if (!currentStudentName) {
+                alert('请先选择学生！');
+                return;
+            }
+            if (!reportData[currentStudentName] || Object.keys(reportData[currentStudentName]).length === 0) {
+                alert('当前学生暂无可保存的数据！');
+                return;
+            }
+            const result = await saveDataToServer();
+            if (result.success) {
+                alert(`已成功将${currentStudentName}的所有周报数据同步到服务器！所有人均可查看`);
+            } else {
+                alert('保存失败：' + result.msg);
+            }
+        }
+        
+        // 重置所有编辑数据（同步到服务器）
+        async function resetAllReport() {
+            if (!currentStudentName) {
+                alert('请先选择学生！');
+                return;
+            }
+            if (confirm(`确定要清空${currentStudentName}的所有周报数据吗？此操作不可恢复且会同步到服务器！`)) {
+                if (reportData[currentStudentName]) delete reportData[currentStudentName];
+                tempData = {};
+                closeModal();
+                const result = await saveDataToServer();
+                if (result.success) {
+                    renderCalendar();
+                    alert(`${currentStudentName}的所有周报数据已清空并同步到服务器！`);
+                } else {
+                    alert('清空失败：' + result.msg);
+                }
+            }
+        }
+        
+        // 导出数据为Excel
+        function exportReportData() {
+            if (!currentStudentName) {
+                alert('请先选择学生！');
+                return;
+            }
+            if (!reportData[currentStudentName]) {
+                alert('没有可导出的数据！');
+                return;
+            }
+            const studentData = reportData[currentStudentName];
+            const wsData = [
+                ['日期', '实到天数', '请假天数', '本周工作完成度(%)', '工作进展', '自评评语', '导师评语']
+            ];
+            Object.keys(studentData).forEach(year => {
+                const yearData = studentData[year];
+                Object.keys(yearData).forEach(month => {
+                    const monthData = yearData[month];
+                    Object.keys(monthData).forEach(day => {
+                        const dayData = monthData[day];
+                        const date = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                        wsData.push([
+                            date,
+                            dayData.attendanceDays || '',
+                            dayData.leaveDays || '',
+                            dayData.completionRate || '',
+                            dayData.dayContent || '',
+                            dayData.selfComment || '',
+                            dayData.teacherComment || ''
+                        ]);
+                    });
+                });
+            });
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            XLSX.utils.book_append_sheet(wb, ws, `${currentStudentName}的周报数据`);
+            XLSX.writeFile(wb, `${currentStudentName}_周报数据.xlsx`);
+        }
+        
+        // 切换图表模块显示/隐藏
+        function toggleChartModule() {
+            const chartModule = document.getElementById('chartModule');
+            if (chartModule.style.display === 'none' || chartModule.style.display === '') {
+                chartModule.style.display = 'block';
+                initChart('month');
+            } else {
+                chartModule.style.display = 'none';
+            }
+        }
+        
+        // 切换图表类型
+        function switchChartType(type) {
+            document.querySelectorAll('.chart-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelector(`.chart-tab[onclick="switchChartType('${type}')"]`).classList.add('active');
+            initChart(type);
+        }
+        
+        // 初始化图表
+        function initChart(type) {
+            const chartDom = document.getElementById('scoreChart');
+            if (chartInstance) chartInstance.dispose();
+            chartInstance = echarts.init(chartDom);
+            const { xAxisData, attendanceData, leaveData } = prepareChartData(type);
+            const option = {
+                title: { text: `${currentStudentName}的${type === 'month' ? '月' : '年'}度打卡天数统计`, left: 'center' },
+                tooltip: { trigger: 'axis' },
+                legend: { data: ['实到天数', '请假天数'], top: 'bottom' },
+                grid: { left: '3%', right: '4%', bottom: '10%', containLabel: true },
+                xAxis: { type: 'category', data: xAxisData, boundaryGap: false },
+                yAxis: { type: 'value', min: 0, axisLabel: { formatter: '{value} 天' } },
+                series: [
+                    { name: '实到天数', type: 'line', data: attendanceData, smooth: true, itemStyle: { color: '#3498db' }, lineStyle: { color: '#3498db' } },
+                    { name: '请假天数', type: 'line', data: leaveData, smooth: true, itemStyle: { color: '#e74c3c' }, lineStyle: { color: '#e74c3c' } }
+                ]
+            };
+            chartInstance.setOption(option);
+            window.addEventListener('resize', () => chartInstance.resize());
+        }
+        
+        // 准备图表数据
+        function prepareChartData(type) {
+            const studentData = reportData[currentStudentName] || {};
+            const dataMap = new Map();
+            Object.keys(studentData).forEach(year => {
+                const yearData = studentData[year];
+                Object.keys(yearData).forEach(month => {
+                    const monthData = yearData[month];
+                    Object.keys(monthData).forEach(day => {
+                        const dayData = monthData[day];
+                        const attendanceDays = parseFloat(dayData.attendanceDays) || 0;
+                        const leaveDays = parseFloat(dayData.leaveDays) || 0;
+                        let key = type === 'month' ? `${year}年${month}月` : `${year}年`;
+                        if (dataMap.has(key)) {
+                            const item = dataMap.get(key);
+                            item.attendanceSum += attendanceDays;
+                            item.leaveSum += leaveDays;
+                            item.count += 1;
+                            item.attendanceAvg = parseFloat((item.attendanceSum / item.count).toFixed(1));
+                            item.leaveAvg = parseFloat((item.leaveSum / item.count).toFixed(1));
+                        } else {
+                            dataMap.set(key, {
+                                attendanceSum: attendanceDays,
+                                leaveSum: leaveDays,
+                                count: 1,
+                                attendanceAvg: attendanceDays,
+                                leaveAvg: leaveDays
+                            });
+                        }
+                    });
+                });
+            });
+            const sortedKeys = Array.from(dataMap.keys()).sort();
+            return {
+                xAxisData: sortedKeys,
+                attendanceData: sortedKeys.map(key => dataMap.get(key).attendanceAvg),
+                leaveData: sortedKeys.map(key => dataMap.get(key).leaveAvg)
+            };
+        }
+        
+        // 处理文件上传
+        function handleFileUpload(e) {
+            if (!currentDate) {
+                alert('请先选择一个日期！');
+                e.target.value = '';
+                return;
+            }
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+            const { year, month, day } = currentDate;
+            if (!reportData[currentStudentName]) reportData[currentStudentName] = {};
+            if (!reportData[currentStudentName][year]) reportData[currentStudentName][year] = {};
+            if (!reportData[currentStudentName][year][month]) reportData[currentStudentName][year][month] = {};
+            if (!reportData[currentStudentName][year][month][day]) reportData[currentStudentName][year][month][day] = {};
+            const dayData = reportData[currentStudentName][year][month][day];
+            if (!dayData.files) dayData.files = [];
+            Array.from(files).forEach(file => {
+                const fileExt = file.name.split('.').pop().toLowerCase();
+                if (!['doc', 'docx', 'xls', 'xlsx'].includes(fileExt)) {
+                    alert(`不支持的文件类型：${file.name}，仅支持Word和Excel文件`);
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const base64Content = event.target.result.split(',')[1];
+                    dayData.files.push({
+                        name: file.name,
+                        type: file.type,
+                        size: file.size,
+                        content: base64Content,
+                        uploadTime: new Date().toISOString()
+                    });
+                    renderFileList(dayData.files);
+                    renderCalendar();
+                };
+                reader.readAsDataURL(file);
+            });
+            e.target.value = '';
+            alert(`已成功添加 ${files.length} 个文件，记得保存到服务器！`);
+        }
+        
+        // 页面加载初始化
+        window.onload = function() {
+            initYearSelector();
+            loadDataFromServer(); // 页面加载时从服务器拉取数据
+            document.getElementById('modalFileInput').addEventListener('change', handleFileUpload);
+        };
+    </script>
+</body>
+</html>
